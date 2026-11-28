@@ -1,9 +1,10 @@
 {
   "name": "@exercism/codemirror-lang-nim",
   "version": "0.0.1",
-  "description": "Nim language support for CodeMirror",
+  "description": "Nim language support for CodeMirror, with completion, as used on Exercism",
   "scripts": {
-    "prepare": "bun run rollup -c",
+    "prepare": "bun --bun rollup -c",
+    "test": "bun test",
     "dev": "vite"
   },
   "type": "module",
@@ -21,7 +22,8 @@
   "dependencies": {
     "@codemirror/language": "^6.10.1",
     "@lezer/highlight": "^1.2.0",
-    "@lezer/lr": "^1.4.0"
+    "@lezer/lr": "^1.4.0",
+    "@codemirror/autocomplete": "^6.16.0"
   },
   "devDependencies": {
     "@lezer/generator": "^1.7.0",
@@ -32,7 +34,9 @@
     "rollup-plugin-ts": "^3.4.5",
     "typescript": "^5.4.5",
     "unplugin-lezer": "^1.0.1",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "@codemirror/state": "^6.4.1",
+    "@lezer/common": "^1.2.1"
   },
   "license": "MIT"
 }

@@ -1,30 +1,333 @@
-@top Program { expression* }
+// A Lezer grammar for Nim.
+//
+// Nim marks blocks by indentation. The external tokenizer in tokens.js
+// looks at each line break and emits `indent` where a block opens, `dedent`
+// where one closes, and `newline` between statements. Line breaks inside
+// brackets, and line breaks that carry a statement on (such as before
+// `else:`), are skipped.
 
-@skip { LineComment | whitespace }
-
-expression {
-  literal
+@precedence {
+  member,
+  call,
+  prefix,
+  op10 @right,
+  op9 @left,
+  op8 @left,
+  op7 @left,
+  op6 @left,
+  op5 @left,
+  and @left,
+  or @left,
+  op2 @left,
+  op0 @right,
+  command @right,
+  else @right,
+  body @right
 }
 
-literal {
-  BooleanLiteral |
-  IntegerLiteral |  
-  FloatingPointLiteral
+@top Program { statements }
+
+@skip { space | skipNewline | LineComment | DocComment | BlockComment }
+
+statements { statement? ((newline | ";") statement?)* }
+
+Block { indent statements dedent }
+
+Body { colon (!body inlineStatement | Block) }
+
+routineBody { eq (!body inlineStatement | Block) }
+
+statement[@isGroup=Statement] {
+  inlineStatement |
+  TypeSection |
+  RoutineDeclaration |
+  ImportStatement |
+  FromImportStatement |
+  IncludeStatement { kw<"include"> commaSep<expression> } |
+  ExportStatement { kw<"export"> commaSep<expression> } |
+  MixinStatement { (kw<"mixin"> | kw<"bind">) commaSep<VariableName> } |
+  PragmaStatement { Pragma }
+}
+
+// The statements that can follow `:` or `=` on the same line.
+inlineStatement {
+  ExpressionStatement { value } |
+  AssignStatement { expression (eq | op1) value } |
+  VarSection |
+  ReturnStatement { kw<"return"> value? } |
+  BreakStatement { kw<"break"> VariableName? } |
+  ContinueStatement { kw<"continue"> } |
+  DiscardStatement { kw<"discard"> value? } |
+  RaiseStatement { kw<"raise"> value? } |
+  YieldStatement { kw<"yield"> value? } |
+  ForStatement |
+  WhileStatement { kw<"while"> expression Body } |
+  DeferStatement { kw<"defer"> Body } |
+  StaticStatement { kw<"static"> Body }
+}
+
+// Nim's `if`, `case`, `when`, `try` and `block` give values, so they can
+// stand on the right of `=` as well as on a line of their own.
+value { expression | ProcExpression | compoundValue }
+
+// All of these share one set of branches. Giving each construct only its
+// own branches would be stricter, but it makes the parse tables too big to
+// build, because every inline body would then need its own copy of the
+// statement grammar.
+compoundValue {
+  IfExpression { kw<"if"> expression Body (!else branch)* } |
+  WhenExpression { kw<"when"> expression Body (!else branch)* } |
+  CaseExpression { kw<"case"> expression colon? (CaseBody { indent branch+ dedent } | (!else branch)+) } |
+  TryExpression { kw<"try"> Body (!else branch)* } |
+  BlockExpression { kw<"block"> VariableDefinition? Body }
+}
+
+branch {
+  ElifBranch { kw<"elif"> expression Body } |
+  ElseBranch { kw<"else"> Body } |
+  OfBranch { kw<"of"> commaSep<expression> Body } |
+  ExceptBranch { kw<"except"> commaSep<expression>? (kw<"as"> VariableDefinition)? Body } |
+  FinallyBranch { kw<"finally"> Body }
+}
+
+ForStatement {
+  kw<"for"> (commaSep<VariableDefinition> | "(" commaSep<VariableDefinition> ")") kw<"in"> expression Body
+}
+
+ImportStatement { kw<"import"> commaSep<expression> }
+
+FromImportStatement {
+  kw<"from"> expression kw<"import"> commaSep<expression>
+}
+
+RoutineDeclaration {
+  routineKeyword FunctionName star? GenericParams? routineSignature
+}
+
+routineKeyword {
+  kw<"proc"> | kw<"func"> | kw<"method"> | kw<"iterator"> | kw<"template"> | kw<"macro"> | kw<"converter">
+}
+
+routineSignature { ParamList? returnType? Pragma? routineBody? }
+
+returnType { colon Type }
+
+FunctionName { identifier | quotedName }
+
+GenericParams {
+  ("[" | indexBracket) TypeParam ((";" | ",") TypeParam)* "]"
+}
+
+TypeParam { TypeParameter (colon Type)? (eq Type)? }
+
+TypeParameter { identifier }
+
+ParamList { ("(" | callParen) (Param ((";" | ",") Param)* (";" | ",")?)? ")" }
+
+Param { ParameterName (colon Type)? (eq expression)? }
+
+ParameterName { identifier | quotedName }
+
+Pragma { PragmaOpen commaSep<argument>? (pragmaClose | "}") }
+
+VarSection {
+  (kw<"var"> | kw<"let"> | kw<"const">)
+  (varDefinition | SectionBody { indent varDefinition ((newline | ";") varDefinition?)* dedent })
+}
+
+varDefinition {
+  VariableDeclaration {
+    defName<VariableDefinition> ("," defName<VariableDefinition>)* (colon Type)? (eq value)?
+  } |
+  TupleDeclaration {
+    "(" commaSep<VariableDefinition> ")" (colon Type)? eq value
+  }
+}
+
+VariableDefinition { identifier | quotedName }
+
+defName<name> { name star? Pragma? }
+
+TypeSection {
+  kw<"type"> (TypeDefinition | SectionBody { indent TypeDefinition ((newline | ";") TypeDefinition?)* dedent })
+}
+
+TypeDefinition { defName<TypeName> GenericParams? eq typeDefinitionValue }
+
+typeDefinitionValue { Type | TypeModifier? (ObjectType | EnumType) | TupleBlock { kw<"tuple"> ObjectBody } }
+
+TypeName { identifier | quotedName }
+
+Type {
+  expression |
+  TypeModifier Type
+}
+
+TypeModifier { kw<"var"> | kw<"ref"> | kw<"ptr"> | kw<"distinct"> | kw<"out"> }
+
+ObjectType {
+  kw<"object"> (kw<"of"> expression)? ObjectBody?
+}
+
+ObjectBody { indent fields dedent }
+
+fields { FieldDeclaration ((newline | ";") FieldDeclaration?)* }
+
+FieldDeclaration { fieldNames | RecordCase }
+
+fieldNames {
+  defName<FieldName> ("," defName<FieldName>)* colon Type (eq expression)?
+}
+
+RecordCase { kw<"case"> defName<FieldName> colon Type RecordCaseBody { indent recordBranch+ dedent | recordBranch+ } }
+
+recordBranch {
+  RecordBranch { (kw<"of"> commaSep<expression> | kw<"else">) colon (ObjectBody | fieldNames) }
+}
+
+EnumType {
+  kw<"enum"> (enumMember ("," enumMember)* | EnumBody { indent enumMember (("," | newline) enumMember)* ","? dedent })
+}
+
+enumMember { EnumMember (eq expression)? }
+
+EnumMember { identifier | quotedName }
+
+TupleType {
+  kw<"tuple"> ("[" | indexBracket) (tupleField ((";" | ",") tupleField)*)? "]"
+}
+
+tupleField { FieldName ("," FieldName)* colon Type }
+
+FieldName { identifier | quotedName }
+
+expression[@isGroup=Expression] {
+  VariableName |
+  Number |
+  String |
+  TripleString |
+  Char |
+  @specialize[@name=Boolean]<identifier, "true" | "false"> |
+  kw<"nil"> |
+  ParenthesizedExpression |
+  ArrayExpression |
+  SetExpression |
+  CallExpression { expression !call ArgList } |
+  IndexExpression { expression !call indexBracket commaSep<argument>? "]" } |
+  CallString { expression !call RawString } |
+  MemberExpression { expression !member dot (PropertyName | quotedName) } |
+  CommandCall { expression !command CommandArgs } |
+  UnaryExpression |
+  BinaryExpression |
+  CastExpression |
+  TupleType
+}
+
+ArgList { callParen commaSep<argument>? ")" }
+
+CommandArgs { expression (!command "," expression)* }
+
+argument { argValue | NamedArgument { expression (colon | eq) argValue } }
+
+argValue { expression | ProcExpression }
+
+ParenthesizedExpression { "(" commaSep<argument>? ")" }
+
+ArrayExpression { "[" commaSep<argument>? "]" }
+
+SetExpression { "{" commaSep<argument>? "}" }
+
+UnaryExpression {
+  (prefixOp | kw<"not"> | kw<"addr">) !prefix expression
+}
+
+BinaryExpression {
+  expression !op10 op10 expression |
+  expression !op9 (op9 | star | kw<"div"> | kw<"mod"> | kw<"shl"> | kw<"shr">) expression |
+  expression !op8 op8 expression |
+  expression !op7 op7 expression |
+  expression !op6 op6 expression |
+  expression !op5 (op5 | kw<"in"> | kw<"notin"> | kw<"is"> | kw<"isnot">) expression |
+  expression !and kw<"and"> expression |
+  expression !or (kw<"or"> | kw<"xor">) expression |
+  expression !op2 op2 expression |
+  expression !op0 op0 expression
+}
+
+// A `proc` without a name is a lambda, or a proc type when it has no body.
+ProcExpression { kw<"proc"> ParamList? returnType? Pragma? (eq (!body argValue | Block))? }
+
+CastExpression {
+  kw<"cast"> ("[" | indexBracket) Type "]" ("(" | callParen) argValue ")"
+}
+
+VariableName { identifier | quotedName }
+
+PropertyName { identifier }
+
+commaSep<content> { content ("," content)* ","? }
+
+kw<term> { @specialize[@name={term}]<identifier, term> }
+
+@context trackIndent from "./tokens.js"
+
+@external tokens blockComment from "./tokens.js" { BlockComment }
+
+@external tokens newlines from "./tokens.js" { newline, skipNewline, indent, dedent }
+
+@external tokens adjacent from "./tokens.js" { callParen[@name="("], indexBracket[@name="["], RawString }
+
+@external tokens operators from "./tokens.js" {
+  op0[@name=Arrow], op1[@name=UpdateOp], op2[@name=Operator], op5[@name=CompareOp], op6[@name=RangeOp],
+  op7[@name=ArithOp], op8[@name=ArithOp], op9[@name=ArithOp], op10[@name=ArithOp], prefixOp[@name=ArithOp],
+  eq[@name="="],
+  colon[@name=":"],
+  dot[@name="."],
+  star[@name="*"],
+  pragmaClose[@name=".}"]
 }
 
 @tokens {
-  whitespace { @whitespace+ }  
-  digit { @digit }
+  space { $[ \t\r]+ }
 
-  IntegerLiteral { digit+ }
+  LineComment[isolate] { "#" ![\n\r]* }
 
-  FloatingPointLiteral { digit+ "." digit+ }
+  DocComment[isolate] { "##" ![\n\r]* }
 
-  BooleanLiteral { "true" | "false" }
+  @precedence { DocComment, LineComment }
 
-  @precedence { FloatingPointLiteral, IntegerLiteral }
+  identifier { $[a-zA-Z_\u{a1}-\u{10ffff}] $[a-zA-Z0-9_\u{a1}-\u{10ffff}]* }
 
-  LineComment { "//" ![\n]* }
+  quotedName { "`" ![`\n]+ "`" }
+
+  digits { @digit (@digit | "_")* }
+
+  Number {
+    (
+      "0" $[xX] $[0-9a-fA-F_]+ |
+      "0" $[oO] $[0-7_]+ |
+      "0" $[bB] $[01_]+ |
+      digits ("." digits)? ($[eE] $[+\-]? digits)?
+    )
+    ("'"? $[iIuUfFdD] @digit*)?
+  }
+
+  String[isolate] { '"' (!["\\\n] | "\\" _)* '"' }
+
+  TripleString[isolate] { '"""' (!["] | '"' !["] | '""' !["])* '"""' '"'* }
+
+  @precedence { TripleString, String }
+
+  Char { "'" (![\\\n'] | "\\" ![\n] ![\n']*) "'" }
+
+  PragmaOpen[@name="{."] { "{." }
+
+  @precedence { PragmaOpen, "{" }
+
+  "("[@export=ParenL] ")"[@export=ParenR]
+  "["[@export=BracketL] "]"[@export=BracketR]
+  "{"[@export=BraceL] "}"[@export=BraceR]
+  "," ";"
 }
 
 @detectDelim
