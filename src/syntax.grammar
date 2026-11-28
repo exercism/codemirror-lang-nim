@@ -39,6 +39,7 @@ routineBody { eq (!body inlineStatement | Block) }
 
 statement[@isGroup=Statement] {
   inlineStatement |
+  BlockCall { expression Body } |
   TypeSection |
   RoutineDeclaration |
   ImportStatement |
@@ -46,7 +47,7 @@ statement[@isGroup=Statement] {
   IncludeStatement { kw<"include"> commaSep<expression> } |
   ExportStatement { kw<"export"> commaSep<expression> } |
   MixinStatement { (kw<"mixin"> | kw<"bind">) commaSep<VariableName> } |
-  PragmaStatement { Pragma }
+  PragmaStatement { Pragma Body? }
 }
 
 // The statements that can follow `:` or `=` on the same line.
@@ -160,10 +161,11 @@ TypeName { identifier | quotedName }
 
 Type {
   expression |
-  TypeModifier Type
+  TypeModifier Type |
+  ProcType { kw<"proc"> ParamList returnType? (!prefix Pragma)? }
 }
 
-TypeModifier { kw<"var"> | kw<"ref"> | kw<"ptr"> | kw<"distinct"> | kw<"out"> }
+TypeModifier { kw<"var"> | kw<"ref"> | kw<"ptr"> | kw<"distinct"> | kw<"out"> | kw<"static"> }
 
 ObjectType {
   kw<"object"> (kw<"of"> expression)? ObjectBody?
@@ -173,7 +175,7 @@ ObjectBody { indent fields dedent }
 
 fields { FieldDeclaration ((newline | ";") FieldDeclaration?)* }
 
-FieldDeclaration { fieldNames | RecordCase }
+FieldDeclaration { fieldNames | RecordCase | kw<"discard"> | kw<"nil"> }
 
 fieldNames {
   defName<FieldName> ("," defName<FieldName>)* colon Type (eq expression)?
@@ -182,7 +184,7 @@ fieldNames {
 RecordCase { kw<"case"> defName<FieldName> colon Type RecordCaseBody { indent recordBranch+ dedent | recordBranch+ } }
 
 recordBranch {
-  RecordBranch { (kw<"of"> commaSep<expression> | kw<"else">) colon (ObjectBody | fieldNames) }
+  RecordBranch { (kw<"of"> commaSep<expression> | kw<"else">) colon (ObjectBody | fieldNames | kw<"discard"> | kw<"nil">) }
 }
 
 EnumType {
@@ -215,7 +217,7 @@ expression[@isGroup=Expression] {
   CallExpression { expression !call ArgList } |
   IndexExpression { expression !call indexBracket commaSep<argument>? "]" } |
   CallString { expression !call RawString } |
-  MemberExpression { expression !member dot (PropertyName | quotedName) } |
+  MemberExpression { expression !member dot (PropertyName | quotedName | keywordProperty) } |
   CommandCall { expression !command CommandArgs } |
   UnaryExpression |
   BinaryExpression |
@@ -223,7 +225,7 @@ expression[@isGroup=Expression] {
   TupleType
 }
 
-ArgList { callParen commaSep<argument>? ")" }
+ArgList { callParen (commaSep<argument> | compoundValue)? ")" }
 
 CommandArgs { expression (!command "," expression)* }
 
@@ -231,7 +233,7 @@ argument { argValue | NamedArgument { expression (colon | eq) argValue } }
 
 argValue { expression | ProcExpression }
 
-ParenthesizedExpression { "(" commaSep<argument>? ")" }
+ParenthesizedExpression { "(" (commaSep<argument> | compoundValue)? ")" }
 
 ArrayExpression { "[" commaSep<argument>? "]" }
 
@@ -265,6 +267,13 @@ VariableName { identifier | quotedName }
 
 PropertyName { identifier }
 
+// Nim lets a keyword follow a dot, as in `n.div(2)` or `x.type`.
+keywordProperty[@name=PropertyName] {
+  kw<"div"> | kw<"mod"> | kw<"shl"> | kw<"shr"> | kw<"and"> | kw<"or"> | kw<"xor"> | kw<"not"> |
+  kw<"in"> | kw<"is"> | kw<"of"> | kw<"as"> | kw<"type"> | kw<"addr"> | kw<"ptr"> | kw<"ref"> |
+  kw<"var"> | kw<"static"> | kw<"tuple"> | kw<"object"> | kw<"enum"> | kw<"distinct"> | kw<"out">
+}
+
 commaSep<content> { content ("," content)* ","? }
 
 kw<term> { @specialize[@name={term}]<identifier, term> }
@@ -288,7 +297,7 @@ kw<term> { @specialize[@name={term}]<identifier, term> }
 }
 
 @tokens {
-  space { $[ \t\r]+ }
+  space { $[ \t]+ }
 
   LineComment[isolate] { "#" ![\n\r]* }
 
