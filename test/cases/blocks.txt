@@ -1,0 +1,117 @@
+# If, elif and else
+
+if a:
+  x
+elif b: y
+else:
+  z
+
+==>
+
+Program(ExpressionStatement(IfExpression(if,VariableName,Body(":",Block(ExpressionStatement(VariableName))),ElifBranch(elif,VariableName,Body(":",ExpressionStatement(VariableName))),ElseBranch(else,Body(":",Block(ExpressionStatement(VariableName)))))))
+
+# An if expression on one line
+
+let v = if a: 1 else: 2
+
+==>
+
+Program(VarSection(let,VariableDeclaration(VariableDefinition,"=",IfExpression(if,VariableName,Body(":",ExpressionStatement(Number)),ElseBranch(else,Body(":",ExpressionStatement(Number)))))))
+
+# Case with branches at the same depth
+
+case c
+of 'a', 'b': 1
+of 'c'..'z':
+  2
+else: 3
+
+==>
+
+Program(ExpressionStatement(CaseExpression(case,VariableName,OfBranch(of,Char,",",Char,Body(":",ExpressionStatement(Number))),OfBranch(of,BinaryExpression(Char,RangeOp,Char),Body(":",Block(ExpressionStatement(Number)))),ElseBranch(else,Body(":",ExpressionStatement(Number))))))
+
+# Case with indented branches
+
+case codon:
+  of "AUG": "Methionine"
+  else: raise newException(ValueError, "x")
+
+==>
+
+Program(ExpressionStatement(CaseExpression(case,VariableName,":",CaseBody(OfBranch(of,String,Body(":",ExpressionStatement(String))),ElseBranch(else,Body(":",RaiseStatement(raise,CallExpression(VariableName,ArgList("(",VariableName,",",String,")")))))))))
+
+# Try, except and finally
+
+try:
+  risky()
+except ValueError as e:
+  echo e.msg
+finally:
+  cleanup()
+
+==>
+
+Program(ExpressionStatement(TryExpression(try,Body(":",Block(ExpressionStatement(CallExpression(VariableName,ArgList("(",")"))))),ExceptBranch(except,VariableName,as,VariableDefinition,Body(":",Block(ExpressionStatement(CommandCall(VariableName,CommandArgs(MemberExpression(VariableName,".",PropertyName))))))),FinallyBranch(finally,Body(":",Block(ExpressionStatement(CallExpression(VariableName,ArgList("(",")")))))))))
+
+# Nested blocks close together
+
+proc f() =
+  for x in xs:
+    if x:
+      echo x
+echo "done"
+
+==>
+
+Program(RoutineDeclaration(proc,FunctionName,ParamList("(",")"),"=",Block(ForStatement(for,VariableDefinition,in,VariableName,Body(":",Block(ExpressionStatement(IfExpression(if,VariableName,Body(":",Block(ExpressionStatement(CommandCall(VariableName,CommandArgs(VariableName)))))))))))),ExpressionStatement(CommandCall(VariableName,CommandArgs(String))))
+
+# A block followed by a blank line and a comment
+
+if a:
+  x
+
+# note
+y
+
+==>
+
+Program(ExpressionStatement(IfExpression(if,VariableName,Body(":",Block(ExpressionStatement(VariableName))))),LineComment,ExpressionStatement(VariableName))
+
+# A call chain continued on the next line
+
+s.split(" ")
+  .mapIt(it.len)
+
+==>
+
+Program(ExpressionStatement(CallExpression(MemberExpression(CallExpression(MemberExpression(VariableName,".",PropertyName),ArgList("(",String,")")),".",PropertyName),ArgList("(",MemberExpression(VariableName,".",PropertyName),")"))))
+
+# An expression continued after an operator
+
+let s = "a" &
+  "b"
+
+==>
+
+Program(VarSection(let,VariableDeclaration(VariableDefinition,"=",BinaryExpression(String,ArithOp,String))))
+
+# A proc body inside a call
+
+xs.map(proc (x: int): int =
+  let y = x * 2
+  y + 1)
+
+==>
+
+Program(ExpressionStatement(CallExpression(MemberExpression(VariableName,".",PropertyName),ArgList("(",ProcExpression(proc,ParamList("(",Param(ParameterName,":",Type(VariableName)),")"),":",Type(VariableName),"=",Block(VarSection(let,VariableDeclaration(VariableDefinition,"=",BinaryExpression(VariableName,"*",Number))),ExpressionStatement(BinaryExpression(VariableName,ArithOp,Number)))),")"))))
+
+# A pragma block and a block call
+
+{.noSideEffect.}:
+  discard
+test "it works":
+  check true
+
+==>
+
+Program(PragmaStatement(Pragma("{.",VariableName,".}"),Body(":",Block(DiscardStatement(discard)))),BlockCall(CommandCall(VariableName,CommandArgs(String)),Body(":",Block(ExpressionStatement(CommandCall(VariableName,CommandArgs(Boolean)))))))

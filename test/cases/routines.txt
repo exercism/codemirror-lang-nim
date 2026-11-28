@@ -1,0 +1,47 @@
+# A proc with parameters, a return type and a body
+
+proc add*(a, b: int; c = 0): int =
+  a + b + c
+
+==>
+
+Program(RoutineDeclaration(proc,FunctionName,"*",ParamList("(",Param(ParameterName),",",Param(ParameterName,":",Type(VariableName)),";",Param(ParameterName,"=",Number),")"),":",Type(VariableName),"=",Block(ExpressionStatement(BinaryExpression(BinaryExpression(VariableName,ArithOp,VariableName),ArithOp,VariableName)))))
+
+# A func on one line, and a forward declaration
+
+func double(n: int): int = n * 2
+proc later(x: string)
+
+==>
+
+Program(RoutineDeclaration(func,FunctionName,ParamList("(",Param(ParameterName,":",Type(VariableName)),")"),":",Type(VariableName),"=",ExpressionStatement(BinaryExpression(VariableName,"*",Number))),RoutineDeclaration(proc,FunctionName,ParamList("(",Param(ParameterName,":",Type(VariableName)),")")))
+
+# Generic procs and operator names
+
+proc len*[T](list: LinkedList[T]): int = list.size
+proc `$`*(c: Clock): string = $c.hour
+
+==>
+
+Program(RoutineDeclaration(proc,FunctionName,"*",GenericParams("[",TypeParam(TypeParameter),"]"),ParamList("(",Param(ParameterName,":",Type(IndexExpression(VariableName,"[",VariableName,"]"))),")"),":",Type(VariableName),"=",ExpressionStatement(MemberExpression(VariableName,".",PropertyName))),RoutineDeclaration(proc,FunctionName,"*",ParamList("(",Param(ParameterName,":",Type(VariableName)),")"),":",Type(VariableName),"=",ExpressionStatement(UnaryExpression(ArithOp,MemberExpression(VariableName,".",PropertyName)))))
+
+# Pragmas and a lambda argument
+
+proc fast(x: int): int {.inline.} = x
+let ok = xs.any(proc (e: int): bool = e > 0)
+
+==>
+
+Program(RoutineDeclaration(proc,FunctionName,ParamList("(",Param(ParameterName,":",Type(VariableName)),")"),":",Type(VariableName),Pragma("{.",VariableName,".}"),"=",ExpressionStatement(VariableName)),VarSection(let,VariableDeclaration(VariableDefinition,"=",CallExpression(MemberExpression(VariableName,".",PropertyName),ArgList("(",ProcExpression(proc,ParamList("(",Param(ParameterName,":",Type(VariableName)),")"),":",Type(VariableName),"=",BinaryExpression(VariableName,CompareOp,Number)),")")))))
+
+# Iterators and yield
+
+iterator countTo(n: int): int =
+  var i = 0
+  while i < n:
+    yield i
+    inc i
+
+==>
+
+Program(RoutineDeclaration(iterator,FunctionName,ParamList("(",Param(ParameterName,":",Type(VariableName)),")"),":",Type(VariableName),"=",Block(VarSection(var,VariableDeclaration(VariableDefinition,"=",Number)),WhileStatement(while,BinaryExpression(VariableName,CompareOp,VariableName),Body(":",Block(YieldStatement(yield,VariableName),ExpressionStatement(CommandCall(VariableName,CommandArgs(VariableName)))))))))

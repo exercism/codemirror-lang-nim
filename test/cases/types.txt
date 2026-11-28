@@ -1,0 +1,57 @@
+# Objects
+
+type
+  Clock* = object
+    hour*, minute*: int
+  Node[T] = ref object of RootObj
+    next: Node[T]
+
+==>
+
+Program(TypeSection(type,SectionBody(TypeDefinition(TypeName,"*","=",ObjectType(object,ObjectBody(FieldDeclaration(FieldName,"*",",",FieldName,"*",":",Type(VariableName))))),TypeDefinition(TypeName,GenericParams("[",TypeParam(TypeParameter),"]"),"=",TypeModifier(ref),ObjectType(object,of,VariableName,ObjectBody(FieldDeclaration(FieldName,":",Type(IndexExpression(VariableName,"[",VariableName,"]")))))))))
+
+# Enums inline and as a block
+
+type Plant* = enum Clover, Grass
+type
+  Color = enum
+    Red = "r",
+    Green
+    Blue
+
+==>
+
+Program(TypeSection(type,TypeDefinition(TypeName,"*","=",EnumType(enum,EnumMember,",",EnumMember))),TypeSection(type,SectionBody(TypeDefinition(TypeName,"=",EnumType(enum,EnumBody(EnumMember,"=",String,",",EnumMember,EnumMember))))))
+
+# Aliases, distinct types, tuples and proc types
+
+type
+  Minutes = distinct int
+  Pair = tuple[a: int, b: string]
+  Callback = proc(x: int): bool {.closure.}
+
+==>
+
+Program(TypeSection(type,SectionBody(TypeDefinition(TypeName,"=",Type(TypeModifier(distinct),Type(VariableName))),TypeDefinition(TypeName,"=",Type(TupleType(tuple,"[",FieldName,":",Type(VariableName),",",FieldName,":",Type(VariableName),"]"))),TypeDefinition(TypeName,"=",Type(ProcType(proc,ParamList("(",Param(ParameterName,":",Type(VariableName)),")"),":",Type(VariableName),Pragma("{.",VariableName,".}")))))))
+
+# Type modifiers on parameters
+
+proc push(list: var seq[int], v: static int) = discard
+
+==>
+
+Program(RoutineDeclaration(proc,FunctionName,ParamList("(",Param(ParameterName,":",Type(TypeModifier(var),Type(IndexExpression(VariableName,"[",VariableName,"]")))),",",Param(ParameterName,":",Type(TypeModifier(static),Type(VariableName))),")"),"=",DiscardStatement(discard)))
+
+# A variant object
+
+type
+  Cell = ref object
+    case kind: CellKind
+    of ckInput:
+      discard
+    of ckCompute:
+      deps: seq[Cell]
+
+==>
+
+Program(TypeSection(type,SectionBody(TypeDefinition(TypeName,"=",TypeModifier(ref),ObjectType(object,ObjectBody(FieldDeclaration(RecordCase(case,FieldName,":",Type(VariableName),RecordCaseBody(RecordBranch(of,VariableName,":",ObjectBody(FieldDeclaration(discard))),RecordBranch(of,VariableName,":",ObjectBody(FieldDeclaration(FieldName,":",Type(IndexExpression(VariableName,"[",VariableName,"]"))))))))))))))

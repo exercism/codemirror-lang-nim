@@ -1,0 +1,53 @@
+# Numbers
+
+1_000
+0xFF
+1.5e3
+1'u32
+3.0'f64
+
+==>
+
+Program(ExpressionStatement(Number),ExpressionStatement(Number),ExpressionStatement(Number),ExpressionStatement(Number),ExpressionStatement(Number))
+
+# Strings and characters
+
+"a\"b"
+"""long
+text"""
+'x'
+'\n'
+
+==>
+
+Program(ExpressionStatement(String),ExpressionStatement(TripleString),ExpressionStatement(Char),ExpressionStatement(Char))
+
+# Raw strings after a name
+
+fmt"{x} and {y}"
+re"\d+"
+r"C:\dir"
+
+==>
+
+Program(ExpressionStatement(CallString(VariableName,RawString)),ExpressionStatement(CallString(VariableName,RawString)),ExpressionStatement(CallString(VariableName,RawString)))
+
+# Comments
+
+# line
+## doc
+#[ block
+   #[ nested ]# ]#
+x
+
+==>
+
+Program(LineComment,DocComment,BlockComment,ExpressionStatement(VariableName))
+
+# Quoted names and booleans
+
+`+`(true, false, nil)
+
+==>
+
+Program(ExpressionStatement(CallExpression(VariableName,ArgList("(",Boolean,",",Boolean,",",nil,")"))))

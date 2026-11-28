@@ -1,0 +1,62 @@
+# Imports
+
+import std/[strutils, sequtils]
+import tables, sets
+from math import sqrt, floor
+
+==>
+
+Program(ImportStatement(import,BinaryExpression(VariableName,ArithOp,ArrayExpression("[",VariableName,",",VariableName,"]"))),ImportStatement(import,VariableName,",",VariableName),FromImportStatement(from,VariableName,import,VariableName,",",VariableName))
+
+# Variable sections
+
+let x = 1
+var
+  count = 0
+  name*: string
+const (a, b) = (1, 2)
+
+==>
+
+Program(VarSection(let,VariableDeclaration(VariableDefinition,"=",Number)),VarSection(var,SectionBody(VariableDeclaration(VariableDefinition,"=",Number),VariableDeclaration(VariableDefinition,"*",":",Type(VariableName)))),VarSection(const,TupleDeclaration("(",VariableDefinition,",",VariableDefinition,")","=",ParenthesizedExpression("(",Number,",",Number,")"))))
+
+# Assignment and update
+
+result = x + 1
+total += count
+
+==>
+
+Program(AssignStatement(VariableName,"=",BinaryExpression(VariableName,ArithOp,Number)),AssignStatement(VariableName,UpdateOp,VariableName))
+
+# Command calls
+
+echo "hello", name
+result.add x
+inc count
+
+==>
+
+Program(ExpressionStatement(CommandCall(VariableName,CommandArgs(String,",",VariableName))),ExpressionStatement(CommandCall(MemberExpression(VariableName,".",PropertyName),CommandArgs(VariableName))),ExpressionStatement(CommandCall(VariableName,CommandArgs(VariableName))))
+
+# For and while loops
+
+for i, c in word:
+  echo c
+while n > 1:
+  n = n div 2
+
+==>
+
+Program(ForStatement(for,VariableDefinition,",",VariableDefinition,in,VariableName,Body(":",Block(ExpressionStatement(CommandCall(VariableName,CommandArgs(VariableName)))))),WhileStatement(while,BinaryExpression(VariableName,CompareOp,Number),Body(":",Block(AssignStatement(VariableName,"=",BinaryExpression(VariableName,div,Number))))))
+
+# Return, break, discard, raise
+
+return
+discard foo()
+raise newException(ValueError, "bad")
+break
+
+==>
+
+Program(ReturnStatement(return),DiscardStatement(discard,CallExpression(VariableName,ArgList("(",")"))),RaiseStatement(raise,CallExpression(VariableName,ArgList("(",VariableName,",",String,")"))),BreakStatement(break))

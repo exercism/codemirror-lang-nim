@@ -1,0 +1,54 @@
+# Operator precedence
+
+x = a + b * c ^ 2 == d and not e or f
+
+==>
+
+Program(AssignStatement(VariableName,"=",BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(VariableName,ArithOp,BinaryExpression(VariableName,"*",BinaryExpression(VariableName,ArithOp,Number))),CompareOp,VariableName),and,UnaryExpression(not,VariableName)),or,VariableName)))
+
+# Unary and binary minus
+
+echo -1
+y = a - 1
+
+==>
+
+Program(ExpressionStatement(CommandCall(VariableName,CommandArgs(UnaryExpression(ArithOp,Number)))),AssignStatement(VariableName,"=",BinaryExpression(VariableName,ArithOp,Number)))
+
+# Ranges, slices and indexing from the end
+
+s[1 .. ^2]
+for i in 0 ..< n: discard
+
+==>
+
+Program(ExpressionStatement(IndexExpression(VariableName,"[",BinaryExpression(Number,RangeOp,UnaryExpression(ArithOp,Number)),"]")),ForStatement(for,VariableDefinition,in,BinaryExpression(Number,RangeOp,VariableName),Body(":",DiscardStatement(discard))))
+
+# Calls, indexing, member access and keywords after a dot
+
+foo(1, name = 2)[0].bar
+n.div(2)
+
+==>
+
+Program(ExpressionStatement(MemberExpression(IndexExpression(CallExpression(VariableName,ArgList("(",Number,",",NamedArgument(VariableName,"=",Number),")")),"[",Number,"]"),".",PropertyName)),ExpressionStatement(CallExpression(MemberExpression(VariableName,".",PropertyName(div)),ArgList("(",Number,")"))))
+
+# Constructors and collection literals
+
+Clock(hour: 1, minute: 2)
+@[1, 2]
+{'a': 1}.toTable
+(a: 1, b: "x")
+
+==>
+
+Program(ExpressionStatement(CallExpression(VariableName,ArgList("(",NamedArgument(VariableName,":",Number),",",NamedArgument(VariableName,":",Number),")"))),ExpressionStatement(UnaryExpression(ArithOp,ArrayExpression("[",Number,",",Number,"]"))),ExpressionStatement(MemberExpression(SetExpression("{",NamedArgument(Char,":",Number),"}"),".",PropertyName)),ExpressionStatement(ParenthesizedExpression("(",NamedArgument(VariableName,":",Number),",",NamedArgument(VariableName,":",String),")")))
+
+# A cast and a parenthesised if
+
+cast[int](x)
+z = (if a: "y" else: "n")
+
+==>
+
+Program(ExpressionStatement(CastExpression(cast,"[",Type(VariableName),"]","(",VariableName,")")),AssignStatement(VariableName,"=",ParenthesizedExpression("(",IfExpression(if,VariableName,Body(":",ExpressionStatement(String)),ElseBranch(else,Body(":",ExpressionStatement(String)))),")")))
