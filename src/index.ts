@@ -3,10 +3,13 @@ import {
   LRLanguage,
   LanguageSupport,
   indentNodeProp,
+  indentService,
   foldNodeProp,
   delimitedIndent,
-  TreeIndentContext,
+  syntaxTree,
+  IndentContext,
 } from "@codemirror/language";
+import type { EditorState } from "@codemirror/state";
 import { styleTags, tags as t } from "@lezer/highlight";
 import type { SyntaxNode } from "@lezer/common";
 import { nimCompletion, localCompletionSource, snippets } from "./complete";
@@ -29,31 +32,82 @@ function foldBlock(node: SyntaxNode) {
   return node.to > node.from + 1 ? { from: node.from, to: node.to } : null;
 }
 
-// The line that holds the start of `node`'s parent sets the indentation.
-function indentFromParent(extra: number) {
-  return (context: TreeIndentContext) => {
-    const owner = context.node.parent ?? context.node;
-    return context.lineIndent(owner.from) + extra * context.unit;
-  };
+const brackets = new Set([
+  "ArgList", "ParenthesizedExpression", "ParamList", "ArrayExpression", "IndexExpression",
+  "GenericParams", "TupleType", "SetExpression", "Pragma", "CastExpression",
+]);
+
+const closers = new Set([")", "]", "}", ".}"]);
+
+// True when `pos` sits inside a bracket that is still open there.
+function inOpenBracket(state: EditorState, pos: number) {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+    if (!brackets.has(node.name) || node.from >= pos) continue;
+    const last = node.lastChild;
+    if (!last || !closers.has(last.name) || last.from >= pos) return true;
+  }
+  return false;
 }
 
-// A branch such as `else:` lines up with the `if` that owns it. In an
-// indented `case`, the branches sit one level in from the `case`.
-function indentBranch(context: TreeIndentContext) {
-  const owner = context.node.parent;
-  if (!owner) return null;
-  const inCaseBody = owner.name == "CaseBody";
-  const anchor = inCaseBody ? owner.parent ?? owner : owner;
-  return context.lineIndent(anchor.from) + (inCaseBody ? context.unit : 0);
+// The branch keywords, and the words that start the lines they line up with.
+const branchOwners: { [keyword: string]: RegExp } = {
+  elif: /^(if|elif|when)\b/,
+  else: /^(if|elif|when|of|case|except|try)\b/,
+  of: /^(of|case)\b/,
+  except: /^(try|except)\b/,
+  finally: /^(try|except)\b/,
+};
+
+function stripComment(text: string) {
+  return text.replace(/\s+#[^"']*$/, "").replace(/^\s*#.*$/, "").trimEnd();
 }
+
+// Nim marks blocks by indentation alone, and while a block is being typed
+// its tree is incomplete. So inside blocks the indentation comes from the
+// lines above: a line that ends with `:` or `=` (as in `if x:` or
+// `proc f() =`), or opens a section such as `type`, indents the next line.
+// A branch keyword such as `else` lines up with the nearest line above that
+// it belongs to. Inside brackets the tree decides.
+const nimIndent = indentService.of((context: IndentContext, pos: number) => {
+  if (inOpenBracket(context.state, pos)) return undefined;
+  const doc = context.state.doc;
+  const line = doc.lineAt(pos);
+  let prev = null;
+  for (let n = line.number - 1; n >= 1; n--) {
+    const l = doc.line(n);
+    if (/\S/.test(l.text) && !/^\s*#/.test(l.text)) {
+      prev = l;
+      break;
+    }
+  }
+  if (!prev) return 0;
+  const prevIndent = context.lineIndent(prev.from);
+
+  const keyword = /^\s*(elif|else|of|except|finally)\b/.exec(context.textAfterPos(pos))?.[1];
+  if (keyword) {
+    for (let n = line.number - 1; n >= 1; n--) {
+      const l = doc.line(n);
+      const indent = context.lineIndent(l.from);
+      if (indent <= prevIndent && branchOwners[keyword].test(l.text.trim())) return indent;
+    }
+    return prevIndent;
+  }
+
+  const text = stripComment(prev.text);
+  if (
+    /(^|[^=<>!+\-*\/%&|^~:.])[:=]$/.test(text) ||
+    /\b(object|enum|tuple)(\s+of\s+\w+)?$/.test(text) ||
+    /^\s*(type|var|let|const|import)$/.test(text)
+  )
+    return prevIndent + context.unit;
+  return prevIndent;
+});
 
 export const nimLanguage = LRLanguage.define({
   name: "nim",
   parser: parser.configure({
     props: [
       indentNodeProp.add({
-        "Block SectionBody ObjectBody EnumBody CaseBody": indentFromParent(1),
-        "ElifBranch ElseBranch OfBranch ExceptBranch FinallyBranch": indentBranch,
         "ArgList ParenthesizedExpression ParamList": delimitedIndent({ closing: ")" }),
         "ArrayExpression IndexExpression GenericParams TupleType": delimitedIndent({ closing: "]" }),
         SetExpression: delimitedIndent({ closing: "}" }),
@@ -113,6 +167,7 @@ export const nimLanguage = LRLanguage.define({
 
 export function nim() {
   return new LanguageSupport(nimLanguage, [
+    nimIndent,
     nimLanguage.data.of({ autocomplete: localCompletionSource }),
     nimLanguage.data.of({ autocomplete: nimCompletion }),
   ]);

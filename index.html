@@ -8,31 +8,41 @@
   <body>
     <div id="editor"></div>
     <script type="module">
-            import { EditorView, basicSetup } from "codemirror";
-            import { nim } from "./src/index.ts";
+      import { EditorView, basicSetup } from "codemirror";
+      import { nim } from "./src/index.ts";
 
-            const doc = `
-      # Booleans
+      const doc = `import std/[strutils, sequtils]
 
-      true
-      false
+type
+  Plant* = enum
+    Clover = "C", Grass = "G"
 
-      # Integers
+  Garden* = object
+    rows*: seq[string]
 
-      5
-      1000
+#[ A block comment ]#
+proc plants*(garden: Garden, child: string): seq[Plant] =
+  ## Returns the plants of one child.
+  let index = children.find(child) * 2
+  for row in garden.rows:
+    result.add parseEnum[Plant]($row[index])
+    if row.len > index + 1: result.add parseEnum[Plant]($row[index + 1])
+    else: discard
 
-      # Floating-point numbers
+func label(n: int): string =
+  case n
+  of 0: "none"
+  of 1..9: fmt"{n} small"
+  else: "many"
 
-      3.2
-      1.134123
-      `
+echo -1, 0x1F, 'a', """long""", @[1, 2].mapIt(it * 2)
+`;
 
-            new EditorView({
-              doc: doc,
-              extensions: [basicSetup, nim()],
-              parent: document.querySelector("#editor"),
-            });
+      new EditorView({
+        doc: doc,
+        extensions: [basicSetup, nim()],
+        parent: document.querySelector("#editor"),
+      });
     </script>
   </body>
 </html>
