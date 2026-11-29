@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-nim",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Nim language support for CodeMirror, with completion, as used on Exercism",
   "scripts": {
     "prepare": "bun --bun rollup -c",
