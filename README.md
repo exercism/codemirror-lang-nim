@@ -5,7 +5,7 @@
 This package gives the [CodeMirror 6](https://codemirror.net/) editor a [Lezer](https://lezer.codemirror.net/) grammar for [Nim](https://nim-lang.org/), with highlighting, indentation, folding and completion.
 Exercism uses it in the editor for its Nim track.
 
-⚠️ To ensure that the package can be integrated on the Exercism website, don't change the packages' versions:
+Keep these dependency versions as they are, so the package works with the Exercism website:
 
 ```json
 "@codemirror/language": "^6.10.1",
@@ -42,17 +42,17 @@ Nim marks blocks by indentation. The tokenizer in `src/tokens.js` looks at each 
 
 - If the next line is indented further and the grammar can open a block there, it emits `indent`.
 - If the next line is indented less, it first emits a `dedent` for each block that ends.
-- If the next line starts with `elif`, `else`, `of`, `except` or `finally` at the same depth, or starts with `.name`, or the line ends in the middle of an expression, it skips the line break.
+- It skips the line break if the next line starts with `elif`, `else`, `of`, `except` or `finally` at the same depth, if the next line starts with `.name`, or if the current line ends in the middle of an expression.
 - Otherwise it emits `newline`, which separates statements.
 
-Inside brackets it skips line breaks, apart from the body of a `proc` written inside a call.
+Inside brackets it skips line breaks, except in the body of a `proc` written inside a call.
 
 The completion offers:
 
 - keywords, built-in types and the most used procs from `system`, `strutils`, `sequtils`, `math`, `algorithm`, `tables` and `sets`.
 - snippets for `proc`, `func`, `iterator`, `if`, `case`, `for`, `while`, `try` and `type`.
 - the procs, variables, parameters, types and enum members declared in the file, each only where it is in scope. Inside a proc with a return type it also offers `result`, and inside `mapIt` and the other `...It` templates it offers `it`.
-- after a dot, the fields and procs declared in the file and the common standard library procs, because `x.len` calls `len(x)`.
+- after a dot, the fields and procs declared in the file and the common standard library procs. Procs are offered because Nim treats `x.len` as a call to `len(x)`.
 - in an `import`, the standard library's modules.
 
 It offers nothing inside strings and comments, or while you type a new name.
@@ -70,7 +70,7 @@ Run `bun install` to install all dependencies.
 To help with development, run `bun run dev`.
 This will start a [Vite](https://vite.dev/) dev server (usually at http://localhost:5173/) that renders the `index.html` file.
 The `#editor` element shows some sample Nim code, highlighted by the grammar in `src/syntax.grammar`.
-Any changes to the grammar will auto-refresh the dev server's rendered contents.
+Changes to the grammar refresh the page automatically.
 
 ## Structure
 
