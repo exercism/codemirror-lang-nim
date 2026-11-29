@@ -68,7 +68,7 @@ Run `bun install` to install all dependencies.
 ## Developing
 
 To help with development, run `bun run dev`.
-This will start a [Vite](https://vite.dev/) dev server (usually at http://localhost:5173/) that renders the `index.html` file.
+This starts a [Vite](https://vite.dev/) dev server (usually at http://localhost:5173/) that renders the `index.html` file.
 The `#editor` element shows some sample Nim code, highlighted by the grammar in `src/syntax.grammar`.
 Changes to the grammar refresh the page automatically.
 
