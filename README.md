@@ -106,4 +106,5 @@ It runs Rollup under Bun's runtime, because one of the Rollup plugins doesn't lo
 
 ## Publishing
 
-Run `bun publish` to publish the plugin to NPM.
+To publish a new version, set `version` in `package.json`, commit it, and push a tag of `v` followed by that version (for example `v1.0.0`).
+The publish workflow then builds and tests the package and publishes it to npm.

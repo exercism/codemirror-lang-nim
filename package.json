@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-nim",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Nim language support for CodeMirror, with completion, as used on Exercism",
   "scripts": {
     "prepare": "bun --bun rollup -c",
@@ -38,5 +38,16 @@
     "@codemirror/state": "^6.4.1",
     "@lezer/common": "^1.2.1"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/exercism/codemirror-lang-nim.git"
+  },
+  "homepage": "https://github.com/exercism/codemirror-lang-nim#readme",
+  "bugs": {
+    "url": "https://github.com/exercism/codemirror-lang-nim/issues"
+  },
+  "files": [
+    "dist"
+  ]
 }
